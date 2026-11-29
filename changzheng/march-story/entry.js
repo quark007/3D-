@@ -14,7 +14,10 @@
       const actual=window.CZMarchWorldManifest || world.manifest;
       const metadata=window.CZMarchBindings83;
       const sceneManifest=actual?{...actual,bindings:metadata?.bindings || {},ground:metadata?.ground || {},scenes:actual.scenes.map(s=>({...s,spawn:metadata?.spawnOverrides?.[s.sceneId] || s.spawn}))}:undefined;
-      return await window.CZMarchStory.boot({container:root,world,chapterId,sceneManifest,fresh:fresh===true});
+      const runBoot = useFresh => window.CZMarchStory.boot({container:root,world,chapterId,sceneManifest,fresh:useFresh===true});
+      let ok = await runBoot(fresh===true);
+      if (ok !== true && fresh !== true) { try { ok = await runBoot(true); } catch (second) { ok = false; } }
+      return ok;
     }catch(error){window.CZMarchStory.destroy();window.CZMarchUI.note(error.message);return false;}
   }
   const prefer=()=>!window.CZMarchEntry.legacyMode && window.CZMarchWorldManifest?.scenes?.length>=12;
@@ -24,18 +27,38 @@
     const ok=await launch(match.chapterId);if(ok){const line=document.querySelector('#march83-root [data-march-status]');if(line)line.textContent='请在场景里寻找「'+match.title+'」的交互点；靠近后确认交互。';}return ok;
   }
   function install(){
-    const e=window.CZMarchEnv();if(!e.ui || e.ui.march83Installed)return;e.ui.march83Installed=true;
-    for(const method of ['clear','load','selectCharacter']){const fn=e.state?.[method];if(typeof fn!=='function')continue;e.state[method]=function(...args){if(window.CZMarchStory.mounted)window.CZMarchStory.destroy({savePosition:method==='selectCharacter'});return fn.apply(this,args);};}
-    const original=e.ui.showDungeonPanel;
-    e.ui.showDungeonPanel=function(node){
-      const ready=window.CZMarchWorldManifest?.scenes?.length>=12 && typeof window.CZMarchWorld?.mount==='function';
-      if(ready && !window.CZMarchEntry.legacyMode)return launch(node.id);
-      const value=original.apply(this,arguments),host=document.querySelector('#dungeonPanel .panel-body');
-      if(host&&!host.querySelector('.march83-entry')){
-        const b=window.CZMarchUI.button('走进立体剧情场景',()=>launch(node.id));b.className='march83-entry';
-        b.title=window.CZMarchWorld?'角色行走、NPC交谈与场景任务':'等待A方场景模块；原有入口照常可用';host.prepend(b);
-      }return value;
-    };
+    const env=window.CZMarchEnv();
+    const targets=[];
+    if(env&&env.ui&&typeof env.ui.showDungeonPanel==='function')targets.push(env.ui);
+    if(window.GameUI&&typeof window.GameUI.showDungeonPanel==='function'&&targets.indexOf(window.GameUI)<0)targets.push(window.GameUI);
+    const todo=targets.filter(t=>!t.march83Installed);
+    if(!todo.length){
+      const n=(install._wait||0)+1;install._wait=n;
+      if(n<120&&!targets.length)setTimeout(install,300);
+      return;
+    }
+    if(env&&env.state&&!env.state.march83Wrapped){
+      env.state.march83Wrapped=true;
+      for(const method of ['clear','load','selectCharacter']){
+        const fn=env.state[method];if(typeof fn!=='function')continue;
+        env.state[method]=function(...args){if(window.CZMarchStory.mounted)window.CZMarchStory.destroy({savePosition:method==='selectCharacter'});return fn.apply(this,args);};
+      }
+    }
+    for(const target of todo){
+      target.march83Installed=true;
+      const original=target.showDungeonPanel;
+      target.showDungeonPanel=function(node){
+        const ready=window.CZMarchWorldManifest?.scenes?.length>=12 && typeof window.CZMarchWorld?.mount==='function';
+        if(ready && !window.CZMarchEntry.legacyMode)return launch(node.id);
+        const value=original.apply(this,arguments),host=document.querySelector('#dungeonPanel .panel-body');
+        if(host&&!host.querySelector('.march83-entry')){
+          const b=window.CZMarchUI.button('走进立体剧情场景',()=>launch(node.id));b.className='march83-entry';
+          b.title=window.CZMarchWorld?'角色行走、NPC交谈与场景任务':'等待A方场景模块；原有入口照常可用';host.prepend(b);
+        }
+        return value;
+      };
+    }
+    if(!env.ui||!env.ui.march83Installed){const n2=(install._wait||0)+1;install._wait=n2;if(n2<120)setTimeout(install,300);}
     const find=predicate=>window.CZMarchRegistry.create().rows.find(predicate);
     const wrap=(object,name,lookup)=>{if(typeof object?.[name]!=='function')return;const previous=object[name];object[name]=function(...args){if(!prefer())return previous.apply(this,args);const row=lookup(...args);if(!row){window.CZMarchUI.note('此入口尚无场景映射，请查看接入清单。');return false;}return navigate(row);};};
     wrap(window.OptionalLab71,'launch',(id,nodeId)=>find(r=>r.chapterId===Number(nodeId)&&r.storyId.endsWith('/workshop-'+id)));

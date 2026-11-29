@@ -92,7 +92,10 @@
   }
  }
  function install(){
-  if(typeof GameUI==='undefined'||window.Documentary92.installed)return;window.Documentary92.installed=true;
+  if(typeof GameUI==='undefined'||typeof GameShell==='undefined'||typeof GameState==='undefined'||typeof RouteMap==='undefined'){
+    const wait=(install._wait||0)+1;install._wait=wait;if(wait<200)setTimeout(install,300);return;
+  }
+  if(window.Documentary92.installed)return;window.Documentary92.installed=true;
   GameUI.showDungeonPanel=node=>open(node.id);
   const start=GameUI.startWithChar;GameUI.startWithChar=function(){const r=start.apply(this,arguments);setTimeout(()=>{if(GameState.character&&!window.CZMarchStory?.active)open(RouteMap.currentNodeId);},560);return r;};
   for(const name of ['load','clear','selectCharacter']){const old=GameState[name];if(typeof old==='function')GameState[name]=function(){close();const result=old.apply(this,arguments);repairPreviewProgress();return result;};}

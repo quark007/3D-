@@ -1,0 +1,849 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>遵义会议会址 · 主楼内部漫游</title>
+<style>
+  :root { --ink:#2b2620; --paper:#f3ecdd; --line:#c9bda4; }
+  * { box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
+  html,body { margin:0; height:100%; overflow:hidden; background:#0d0c0b;
+    font-family:"Songti SC","SimSun","Noto Serif SC",serif; color:var(--ink); }
+  canvas { display:block; }
+
+  #hud { position:fixed; inset:0; pointer-events:none; }
+  #cross { position:absolute; left:50%; top:50%; width:6px; height:6px; margin:-3px 0 0 -3px;
+    border-radius:50%; background:#fff; opacity:.45; box-shadow:0 0 3px #000; }
+  #where { position:absolute; left:16px; top:14px; padding:7px 12px; border-radius:2px;
+    background:#00000066; color:#f0e8d8; font-size:13px; letter-spacing:.06em; }
+  #where b { font-weight:400; color:#ffd9a0; }
+  #tip { position:absolute; left:50%; bottom:76px; transform:translateX(-50%);
+    padding:6px 14px; border-radius:2px; background:#00000077; color:#f5eddd;
+    font-size:13px; opacity:0; transition:opacity .18s; white-space:nowrap; }
+  #tip.on { opacity:1; }
+  #hint { position:absolute; left:50%; bottom:22px; transform:translateX(-50%);
+    color:#c9bda4; font-size:12px; letter-spacing:.08em; opacity:.8; }
+
+  #card { position:fixed; left:50%; top:50%; transform:translate(-50%,-48%) scale(.97);
+    width:min(430px,86vw); padding:22px 24px 20px; background:var(--paper);
+    border:1px solid var(--line); box-shadow:0 18px 50px #000000aa;
+    opacity:0; pointer-events:none; transition:opacity .22s, transform .22s; }
+  #card.on { opacity:1; pointer-events:auto; transform:translate(-50%,-50%) scale(1); }
+  #card h3 { margin:0 0 3px; font-size:19px; font-weight:500; letter-spacing:.04em; }
+  #card .sub { margin:0 0 12px; font-size:12px; color:#8a7c63; letter-spacing:.06em; }
+  #card p { margin:0 0 10px; font-size:14px; line-height:1.85; text-align:justify; }
+  #card .meta { margin-top:12px; padding-top:10px; border-top:1px solid var(--line);
+    font-size:12px; color:#7d6f57; line-height:1.7; }
+  #card button { position:absolute; right:10px; top:8px; border:0; background:none;
+    font-size:20px; color:#8a7c63; cursor:pointer; padding:4px 8px; }
+
+  #boot { position:fixed; inset:0; display:flex; align-items:center; justify-content:center;
+    background:#14110e; color:#c9bda4; font-size:14px; letter-spacing:.2em; z-index:20; }
+  #boot.off { display:none; }
+</style>
+</head>
+<body>
+<div id="boot">正在构筑主楼…</div>
+<div id="hud">
+  <div id="cross"></div>
+  <div id="where">遵义会议会址 · <b>一楼门厅</b></div>
+  <div id="tip"></div>
+  <div id="hint">W A S D 行走　·　鼠标转向　·　E 查看　·　Shift 快走</div>
+</div>
+<div id="card"><button id="cardX" aria-label="关闭">×</button><h3></h3><p class="sub"></p><div class="body"></div></div>
+
+<script type="importmap">
+{
+  "imports": {
+    "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
+    "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"
+  }
+}
+</script>
+
+<script type="module">
+import * as THREE from 'three';
+
+/* ============================================================
+   一、尺寸与布局（依据遵义会议纪念馆公布数据）
+   主楼：面阔 25.19m × 通进深 17.01m × 通高 12m
+   会议室：二楼东走道尽头，原房主小客厅，27 ㎡
+   长桌：200 × 100 × 80 cm，板栗色土漆，20 把木边藤心折叠椅
+   ============================================================ */
+const B = {
+  w: 25.19,          // 东西向面阔（X）
+  d: 17.01,          // 南北向进深（Z）
+  h: 12.0,           // 通高
+  f1: 4.20,          // 一层地面到二层楼面
+  f2: 4.20,          // 二层楼面到檐口
+  porch: 2.40,       // 南侧外廊进深
+  wallT: 0.34,       // 墙厚
+  corr: 1.60,        // 中走廊半宽（X 方向 ±1.6）
+  stairW: 1.28
+};
+B.halfW = B.w / 2;             // 12.595
+B.halfD = B.d / 2;             // 8.505
+B.zPorch = B.halfD - B.porch;  // 6.105  外廊内皮
+B.zBack = -B.halfD;            // -8.505 北外墙
+
+/* 遵义会议会议室：二楼东走道尽头，原房主小客厅，27 ㎡
+   实测 5.395 × 5.005 = 27.0 ㎡ */
+const MR = { x1: 7.20, x2: B.halfW, z1: 1.10, z2: B.zPorch };
+MR.cx = (MR.x1 + MR.x2) / 2;
+MR.cz = (MR.z1 + MR.z2) / 2;
+MR.w = MR.x2 - MR.x1;
+MR.d = MR.z2 - MR.z1;
+MR.area = MR.w * MR.d;         // 27.0
+
+const ROOMS = {
+  hallL1:   { name: '一楼门厅',       x: [0, 0],       z: [4.6, 6.1] },
+  stairs:   { name: '楼梯间',         x: [0, 0],       z: [-1.4, 2.4] },
+  ops:      { name: '一局作战室',     x: [4.3, 0],     z: [3.2, 0] },
+  radio:    { name: '机要室',         x: [9.6, 0],     z: [3.2, 0] },
+  peng:     { name: '彭德怀、杨尚昆住室', x: [-8.4, 0], z: [3.2, 0] },
+  guard:    { name: '警卫人员住室',   x: [-4.6, 0],   z: [-4.2, 0] },
+  hallL2:   { name: '二楼过厅',       x: [0, 0],       z: [1.2, 0] },
+  eastCorr: { name: '二楼东走道',     x: [4.3, 0],     z: [3.2, 0] },
+  meeting:  { name: '遵义会议会议室', x: [9.6, 0],     z: [3.0, 0] },
+  zhu:      { name: '朱德、康克清住室', x: [-9.4, 0], z: [3.2, 0] },
+  zhou:     { name: '周恩来住室',     x: [-4.8, 0],   z: [3.2, 0] }
+};
+
+/* ============================================================
+   二、渲染器 / 场景 / 相机
+   ============================================================ */
+const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+renderer.setSize(innerWidth, innerHeight);
+renderer.outputColorSpace = THREE.SRGBColorSpace;
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.05;
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+document.body.append(renderer.domElement);
+
+const scene = new THREE.Scene();
+scene.background = new THREE.Color('#8f9aa2');
+scene.fog = new THREE.Fog('#8f9aa2', 40, 130);
+
+const camera = new THREE.PerspectiveCamera(62, innerWidth / innerHeight, 0.05, 300);
+camera.position.set(0, 1.62, 7.6);
+
+/* ============================================================
+   三、材质
+   ============================================================ */
+const M = {
+  plaster:  new THREE.MeshStandardMaterial({ color: '#e5ddcd', roughness: .95 }),
+  plaster2: new THREE.MeshStandardMaterial({ color: '#d9d0be', roughness: .96 }),
+  brick:    new THREE.MeshStandardMaterial({ color: '#8e8073', roughness: .93 }),
+  floor:    new THREE.MeshStandardMaterial({ color: '#6a4c33', roughness: .72 }),
+  floor2:   new THREE.MeshStandardMaterial({ color: '#7a593c', roughness: .7 }),
+  woodD:    new THREE.MeshStandardMaterial({ color: '#3f2d1f', roughness: .62 }),
+  woodM:    new THREE.MeshStandardMaterial({ color: '#5b4128', roughness: .6 }),
+  table:    new THREE.MeshStandardMaterial({ color: '#5a3418', roughness: .34, metalness: .04 }),
+  rattan:   new THREE.MeshStandardMaterial({ color: '#c2a06a', roughness: .88 }),
+  roof:     new THREE.MeshStandardMaterial({ color: '#3d3d3c', roughness: .9 }),
+  stone:    new THREE.MeshStandardMaterial({ color: '#8a8578', roughness: .95 }),
+  glass:    new THREE.MeshStandardMaterial({ color: '#a9c2cc', roughness: .06, metalness: .3,
+              transparent: true, opacity: .26, side: THREE.DoubleSide }),
+  brass:    new THREE.MeshStandardMaterial({ color: '#a8802f', roughness: .34, metalness: .82 }),
+  dark:     new THREE.MeshStandardMaterial({ color: '#241a12', roughness: .7 }),
+  cloth:    new THREE.MeshStandardMaterial({ color: '#6b6152', roughness: .97 }),
+  paper:    new THREE.MeshStandardMaterial({ color: '#efe6d0', roughness: .96 }),
+  coal:     new THREE.MeshStandardMaterial({ color: '#1c1614', roughness: .95,
+              emissive: new THREE.Color('#c23a08'), emissiveIntensity: 1.1 }),
+  flame:    new THREE.MeshStandardMaterial({ color: '#ffb45a', emissive: new THREE.Color('#ff8a24'),
+              emissiveIntensity: 3.2, roughness: .6 }),
+  shade:    new THREE.MeshStandardMaterial({ color: '#e8dcc0', roughness: .82,
+              emissive: new THREE.Color('#ffc47a'), emissiveIntensity: .55, side: THREE.DoubleSide })
+};
+
+/* ============================================================
+   四、几何工具
+   ============================================================ */
+const root = new THREE.Group();
+scene.add(root);
+const solids = [];   // 碰撞体 {x1,z1,x2,z2}
+const pickables = [];  // 可交互
+
+function box(w, h, d, mat, x, y, z, opt = {}) {
+  const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat);
+  m.position.set(x, y, z);
+  if (opt.rotY) m.rotation.y = opt.rotY;
+  m.castShadow = opt.cast !== false;
+  m.receiveShadow = true;
+  root.add(m);
+  if (opt.solid) pushSolid(x, z, w, d);
+  return m;
+}
+function pushSolid(x, z, w, d) {
+  solids.push({ x1: x - w / 2, x2: x + w / 2, z1: z - d / 2, z2: z + d / 2 });
+}
+function wallX(x, z1, z2, h, y0, mat, opt = {}) {
+  const d = Math.abs(z2 - z1), zc = (z1 + z2) / 2;
+  const m = box(B.wallT, h, d, mat || M.plaster, x, y0 + h / 2, zc, { solid: true, ...opt });
+  return m;
+}
+function wallZ(z, x1, x2, h, y0, mat, opt = {}) {
+  const w = Math.abs(x2 - x1), xc = (x1 + x2) / 2;
+  return box(w, h, B.wallT, mat || M.plaster, xc, y0 + h / 2, z, { solid: true, ...opt });
+}
+function floorSlab(x1, x2, z1, z2, y, mat) {
+  const w = Math.abs(x2 - x1), d = Math.abs(z2 - z1);
+  const m = new THREE.Mesh(new THREE.BoxGeometry(w, .16, d), mat || M.floor);
+  m.position.set((x1 + x2) / 2, y - .08, (z1 + z2) / 2);
+  m.receiveShadow = true; m.castShadow = true;
+  root.add(m); return m;
+}
+
+/* 木格窗：一个窗洞放玻璃 + 竖棂 + 窗框 */
+function windowUnit(x, y, z, w, h, rotY = 0) {
+  const g = new THREE.Group();
+  g.position.set(x, y, z); g.rotation.y = rotY; root.add(g);
+  const gl = new THREE.Mesh(new THREE.PlaneGeometry(w, h), M.glass);
+  g.add(gl);
+  const fr = .055;
+  for (const [ww, hh, ox, oy] of [[w + .1, fr, 0, h / 2], [w + .1, fr, 0, -h / 2],
+                                   [fr, h + .1, -w / 2, 0], [fr, h + .1, w / 2, 0]]) {
+    const b = new THREE.Mesh(new THREE.BoxGeometry(ww, hh, .07), M.woodD);
+    b.position.set(ox, oy, 0); b.castShadow = true; g.add(b);
+  }
+  const bars = Math.max(2, Math.round(w / .34));
+  for (let i = 1; i < bars; i++) {
+    const b = new THREE.Mesh(new THREE.BoxGeometry(.028, h, .05), M.woodD);
+    b.position.set(-w / 2 + w * i / bars, 0, 0); g.add(b);
+  }
+  const mid = new THREE.Mesh(new THREE.BoxGeometry(w, .035, .05), M.woodD);
+  g.add(mid);
+  return g;
+}
+
+/* ============================================================
+   五、建筑壳体
+   ============================================================ */
+function buildShell() {
+  // 台基
+  box(B.w + 1.8, .45, B.d + 1.8, M.stone, 0, -.22, 0, { cast: false });
+
+  // 一层地面 / 二层楼板 / 二层顶
+  floorSlab(-B.halfW, B.halfW, B.zBack, B.zPorch, 0, M.floor);
+  floorSlab(-B.halfW, B.halfW, B.zBack, B.zPorch, B.f1, M.floor2);
+  floorSlab(-B.halfW, B.halfW, B.zBack, B.zPorch, B.f1 + B.f2, M.plaster2);
+
+  // 外墙：北、东、西（南面是外廊，敞开）
+  wallZ(B.zBack, -B.halfW, B.halfW, B.f1 * 2 + .1, 0, M.brick);
+  wallX(-B.halfW, B.zBack, B.zPorch, B.f1 * 2 + .1, 0, M.brick);
+  wallX(B.halfW, B.zBack, B.zPorch, B.f1 * 2 + .1, 0, M.brick);
+
+  // 南侧外廊：一层拱柱 + 二层木柱
+  const bay = B.w / 7;
+  for (let i = 0; i < 8; i++) {
+    const cx = -B.halfW + bay * i;
+    if (Math.abs(cx) < 1.9) continue;              // 让开正门
+    for (const yy of [0, B.f1]) {
+      const colH = yy === 0 ? B.f1 : B.f2;
+      const col = new THREE.Mesh(new THREE.CylinderGeometry(.19, .21, colH, 12), M.brick);
+      col.position.set(cx, yy + colH / 2, B.zPorch + 1.1);
+      col.castShadow = true; col.receiveShadow = true; root.add(col);
+      pushSolid(cx, B.zPorch + 1.1, .42, .42);
+    }
+    // 二层栏杆
+    box(.1, .92, .1, M.woodD, cx, B.f1 + .46, B.zPorch + 1.95, { solid: false });
+  }
+  // 廊柱顶梁
+  box(B.w, .26, .3, M.woodD, 0, B.f1 - .13, B.zPorch + 1.1);
+  box(B.w, .26, .3, M.woodD, 0, B.f1 * 2 - .13, B.zPorch + 1.1);
+  // 栏杆横杆
+  box(B.w, .07, .07, M.woodD, 0, B.f1 + .9, B.zPorch + 1.95, { solid: true });
+  box(B.w, .07, .07, M.woodD, 0, B.f1 + .48, B.zPorch + 1.95, { solid: true });
+
+  // 南墙（外廊内侧）：一层中间开正门，二层开窗
+  for (const zz of [B.zPorch]) {
+    // 一层面
+    wallZ(zz, -B.halfW, -2.0, B.f1, 0, M.plaster);
+    wallZ(zz, 2.0, B.halfW, B.f1, 0, M.plaster);
+    // 门楣
+    box(4.0, B.f1 - 2.72, B.wallT, M.plaster, 0, 2.72 + (B.f1 - 2.72) / 2, zz);
+    // 二层面
+    wallZ(zz, -B.halfW, -2.0, B.f2, B.f1, M.plaster);
+    wallZ(zz, 2.0, B.halfW, B.f2, B.f1, M.plaster);
+    box(4.0, B.f2 - 2.9, B.wallT, M.plaster, 0, B.f1 + 2.9 + (B.f2 - 2.9) / 2, zz);
+  }
+  // 正门双扇
+  for (const s of [-1, 1]) {
+    const leaf = box(1.0, 2.72, .1, M.woodD, s * 1.0, 1.36, B.zPorch);
+    leaf.rotation.y = s * -0.34;
+  }
+
+  // 二层窗（南面外廊内侧）
+  for (const cx of [-10.6, -8.2, -5.4, 5.4, 8.2, 10.6]) {
+    windowUnit(cx, B.f1 + 1.95, B.zPorch - .02, 1.25, 1.7);
+  }
+  // 一层窗（南面）
+  for (const cx of [-10.6, -8.2, -5.4, 5.4, 8.2, 10.6]) {
+    windowUnit(cx, 1.9, B.zPorch - .02, 1.25, 1.6);
+  }
+
+  /* 内墙分隔 */
+  // 中走廊两侧纵墙，一层
+  for (const sx of [-1, 1]) {
+    wallX(sx * B.corr, B.zBack, -1.4, B.f1, 0, M.plaster2);
+    wallX(sx * B.corr, 2.4, B.zPorch, B.f1, 0, M.plaster2);
+  }
+  // 楼梯间后墙
+  wallZ(-1.4, -B.corr, B.corr, B.f1, 0, M.plaster2);
+  // 一层东侧：作战室 / 机要室 隔墙
+  wallX(6.0, 0.4, B.zPorch, B.f1, 0, M.plaster2);
+  // 一层西侧：住室 / 警卫室
+  wallX(-3.2, B.zBack, B.zPorch, B.f1, 0, M.plaster2);
+  wallZ(-1.0, -B.halfW, -3.2, B.f1, 0, M.plaster2);
+
+  // 二层：过厅两侧纵墙
+  for (const sx of [-1, 1]) {
+    wallX(sx * B.corr, B.zBack, B.zPorch, B.f2, B.f1, M.plaster2);
+  }
+  // 二层东端：会议室隔墙（西壁，开一排玻璃内窗 + 南端门洞）
+  wallX(MR.x1, MR.z1, 5.15, B.f2, B.f1, M.plaster2);        // 窗段
+  wallX(MR.x1, 5.15, MR.z2, B.f2 - 2.2, B.f1 + 2.2, M.plaster2);  // 门楣
+  wallZ(MR.z1, MR.x1, B.halfW, B.f2, B.f1, M.plaster2);     // 北壁
+  // 会议室西壁的玻璃内窗（一排四扇，朝东走道）
+  for (let i = 0; i < 4; i++) {
+    const z = 1.55 + i * 0.92;
+    windowUnit(MR.x1, B.f1 + 1.85, z, .74, 1.3, -Math.PI / 2);
+  }
+  // 门套
+  box(.1, 2.2, .1, M.woodM, MR.x1, B.f1 + 1.1, 5.15, { solid: true });
+  box(.1, 2.2, .1, M.woodM, MR.x1, B.f1 + 1.1, MR.z2 - .1, { solid: true });
+  box(.1, .12, 1.0, M.woodM, MR.x1, B.f1 + 2.24, 5.6);
+  // 二层西侧分隔：朱德 / 周恩来住室
+  wallX(-6.8, B.zBack, B.zPorch, B.f2, B.f1, M.plaster2);
+  wallZ(-1.0, -B.halfW, -6.8, B.f2, B.f1, M.plaster2);
+
+  /* 楼梯：一层 → 二层，南北向上行 */
+  const steps = 18, rise = B.f1 / steps, run = .27;
+  const z0 = 2.3;
+  for (let i = 0; i < steps; i++) {
+    const y = rise * (i + 1);
+    box(B.stairW, rise, run, M.woodM, 0, y - rise / 2, z0 - run * i - run / 2, { cast: true });
+  }
+  // 楼梯栏杆
+  for (let i = 0; i < steps; i += 2) {
+    const y = rise * (i + 1), z = z0 - run * i - run / 2;
+    for (const sx of [-1, 1]) {
+      const bal = new THREE.Mesh(new THREE.CylinderGeometry(.03, .034, .92, 8), M.woodD);
+      bal.position.set(sx * B.stairW / 2, y + .46, z); root.add(bal);
+    }
+  }
+  for (const sx of [-1, 1]) {
+    const rail = new THREE.Mesh(new THREE.BoxGeometry(.07, .07, 4.9), M.woodD);
+    rail.position.set(sx * B.stairW / 2, B.f1 / 2 + .95, z0 - 2.4);
+    rail.rotation.x = Math.atan2(B.f1, 4.9);
+    root.add(rail);
+  }
+  // 楼梯口护栏（二层）
+  box(B.stairW, .95, .08, M.woodD, 0, B.f1 + .48, -1.4, { solid: true });
+
+  /* 屋顶：双坡 */
+  const eaveY = B.f1 + B.f2;
+  const gable = new THREE.Shape();
+  gable.moveTo(-B.halfW, 0); gable.lineTo(B.halfW, 0); gable.lineTo(0, B.h - eaveY);
+  gable.lineTo(-B.halfW, 0);
+  const geo = new THREE.ExtrudeGeometry(gable, { depth: B.d + .9, bevelEnabled: false });
+  const gableMesh = new THREE.Mesh(geo, M.roof);
+  gableMesh.position.set(0, eaveY, -(B.d + .9) / 2);
+  gableMesh.castShadow = true; gableMesh.receiveShadow = true;
+  root.add(gableMesh);
+  // 屋脊
+  box(1.0, .4, B.d + 1.2, M.roof, 0, B.h + .12, 0);
+  // 檐口
+  box(B.w + 1.4, .22, B.d + 1.2, M.roof, 0, eaveY - .1, 0);
+}
+
+/* ============================================================
+   六、会议室（核心）：27 ㎡，二楼东走道尽头
+   东壁：挂钟 + 两个壁柜（其一嵌穿衣镜）
+   西壁：一排玻璃窗（朝东走道）
+   顶壁：荷叶边洋油灯　桌下：木炭火盆
+   ============================================================ */
+function buildMeetingRoom() {
+  const y0 = B.f1;
+  const { cx, cz, x1, x2, z1, z2, w, d } = MR;
+  const ceil = y0 + 3.85;
+
+  /* —— 墙裙 + 踢脚线（四周木质）—— */
+  const skirt = .95;
+  box(w, skirt, .05, M.woodM, cx, y0 + skirt / 2, z1 + .025);
+  box(w, .1, .1, M.woodD, cx, y0 + .05, z1 + .05);
+  box(w, skirt, .05, M.woodM, cx, y0 + skirt / 2, z2 - .025);
+  box(w, .1, .1, M.woodD, cx, y0 + .05, z2 - .05);
+  box(.05, skirt, d, M.woodM, x2 - .025, y0 + skirt / 2, cz);
+  box(.1, .1, d, M.woodD, x2 - .05, y0 + .05, cz);
+  box(.05, skirt, d, M.woodM, x1 + .025, y0 + skirt / 2, cz);
+  box(.1, .1, d, M.woodD, x1 + .05, y0 + .05, cz);
+
+  /* —— 天花 + 木梁 —— */
+  const cl = new THREE.Mesh(new THREE.BoxGeometry(w, .1, d), M.plaster2);
+  cl.position.set(cx, ceil + .05, cz); cl.receiveShadow = true; root.add(cl);
+  for (let i = 0; i < 4; i++) {
+    const bx = x1 + w * (i + 0.5) / 4;
+    box(.16, .22, d, M.woodD, bx, ceil - .11, cz);
+  }
+
+  /* —— 长桌：200 × 100 × 80，板栗色土漆，鱼背形边沿 + 方宝瓶桌腿 —— */
+  const TW = 2.0, TD = 1.0, TH = .80;
+  const topY = y0 + TH;
+  const tableTop = box(TW, .08, TD, M.table, cx, topY - .04, cz);
+  for (const [bw, bd, ox, oz] of [[TW, .05, 0, TD / 2 - .025], [TW, .05, 0, -TD / 2 + .025],
+                                   [.05, TD, TW / 2 - .025, 0], [.05, TD, -TW / 2 + .025, 0]]) {
+    box(bw, .03, bd, M.table, cx + ox, topY + .012, cz + oz);
+  }
+  box(TW + .07, .158, TD + .07, M.woodD, cx, topY - .145, cz);   // 15.8cm 薄木板边框
+  for (const sx of [-1, 1]) for (const sz of [-1, 1]) {
+    const lx = cx + sx * (TW / 2 - .14), lz = cz + sz * (TD / 2 - .14);
+    box(.12, TH - .26, .12, M.table, lx, y0 + (TH - .26) / 2 + .06, lz);
+    const belly = new THREE.Mesh(new THREE.CylinderGeometry(.08, .048, .17, 10), M.table);
+    belly.position.set(lx, y0 + .16, lz); belly.castShadow = true; root.add(belly);
+    box(.22, .055, .22, M.table, lx, y0 + .028, lz);
+  }
+
+  /* —— 桌面陈设：纸张、地图、茶杯 —— */
+  for (const [ox, oz, r] of [[-.62, .12, .28], [.52, -.14, -.46], [.06, .22, .06], [-.2, -.2, .9]]) {
+    const p = box(.40, .004, .28, M.paper, cx + ox, topY + .004, cz + oz);
+    p.rotation.y = r;
+  }
+  for (let i = 0; i < 9; i++) {
+    const a = (i / 9) * Math.PI * 2;
+    const cup = new THREE.Mesh(new THREE.CylinderGeometry(.036, .03, .068, 10), M.paper);
+    cup.position.set(cx + Math.cos(a) * .66, topY + .034, cz + Math.sin(a) * .30);
+    cup.castShadow = true; root.add(cup);
+  }
+
+  /* —— 20 把木边藤心折叠靠背椅 —— */
+  function chair(px, pz, rot) {
+    const g = new THREE.Group();
+    g.position.set(px, y0, pz); g.rotation.y = rot; root.add(g);
+    const seat = new THREE.Mesh(new THREE.BoxGeometry(.44, .045, .42), M.rattan);
+    seat.position.y = .45; seat.castShadow = true; seat.receiveShadow = true; g.add(seat);
+    for (const [bw, bd, ox, oz] of [[.47, .04, 0, .215], [.47, .04, 0, -.215], [.04, .42, .225, 0], [.04, .42, -.225, 0]]) {
+      const b = new THREE.Mesh(new THREE.BoxGeometry(bw, .06, bd), M.woodD);
+      b.position.set(ox, .45, oz); b.castShadow = true; g.add(b);
+    }
+    for (const sx of [-1, 1]) {
+      const p = new THREE.Mesh(new THREE.BoxGeometry(.045, .54, .045), M.woodD);
+      p.position.set(sx * .205, .73, -.2); p.castShadow = true; g.add(p);
+    }
+    for (const hy of [.84, .97]) {
+      const r = new THREE.Mesh(new THREE.BoxGeometry(.44, .055, .04), M.woodD);
+      r.position.set(0, hy, -.2); r.castShadow = true; g.add(r);
+    }
+    for (const sx of [-1, 1]) for (const sz of [-1, 1]) {
+      const leg = new THREE.Mesh(new THREE.BoxGeometry(.038, .45, .038), M.woodD);
+      leg.position.set(sx * .195, .225, sz * .185); leg.castShadow = true; g.add(leg);
+    }
+    return g;
+  }
+  for (let i = 0; i < 7; i++) {
+    const t = -0.72 + i * 0.24;
+    chair(cx + t, cz + TD / 2 + .36, Math.PI);
+    chair(cx + t, cz - TD / 2 - .36, 0);
+  }
+  for (let i = 0; i < 3; i++) {
+    const t = -0.30 + i * 0.30;
+    chair(cx + TW / 2 + .36, cz + t, -Math.PI / 2);
+    chair(cx - TW / 2 - .36, cz + t, Math.PI / 2);
+  }
+
+  /* —— 桌下木炭火盆 —— */
+  const basin = new THREE.Mesh(new THREE.CylinderGeometry(.27, .22, .18, 20), M.brass);
+  basin.position.set(cx, y0 + .09, cz); basin.castShadow = true; root.add(basin);
+  for (let i = 0; i < 9; i++) {
+    const a = i / 9 * Math.PI * 2;
+    const c = new THREE.Mesh(new THREE.DodecahedronGeometry(.05, 0), M.coal);
+    c.position.set(cx + Math.cos(a) * .14, y0 + .15, cz + Math.sin(a) * .14); root.add(c);
+  }
+  const fire = new THREE.PointLight('#ff5f1e', 3.4, 3.4, 2);
+  fire.position.set(cx, y0 + .32, cz); root.add(fire);
+
+  /* —— 顶壁正中：荷叶边盖洋油灯 —— */
+  const lampY = y0 + 2.92;
+  const chain = new THREE.Mesh(new THREE.CylinderGeometry(.011, .011, ceil - lampY - .12, 6), M.dark);
+  chain.position.set(cx, (ceil + lampY) / 2, cz); root.add(chain);
+  const shade = new THREE.Mesh(new THREE.CylinderGeometry(.30, .48, .17, 22, 1, true), M.shade);
+  shade.position.set(cx, lampY + .17, cz); root.add(shade);
+  const bowl = new THREE.Mesh(new THREE.SphereGeometry(.18, 18, 12, 0, Math.PI * 2, 0, Math.PI / 2), M.brass);
+  bowl.rotation.x = Math.PI; bowl.position.set(cx, lampY - .01, cz); root.add(bowl);
+  const flame = new THREE.Mesh(new THREE.ConeGeometry(.03, .14, 8), M.flame);
+  flame.position.set(cx, lampY + .04, cz); root.add(flame);
+  const lampLight = new THREE.PointLight('#ffb066', 22, 9.5, 2);
+  lampLight.position.set(cx, lampY - .06, cz);
+  lampLight.castShadow = true;
+  lampLight.shadow.mapSize.set(1024, 1024);
+  lampLight.shadow.bias = -.003;
+  root.add(lampLight);
+
+  /* —— 东壁：木壳自鸣摆钟（原物）+ 两个壁柜，其一嵌穿衣镜 —— */
+  const ew = x2 - .07;
+  const clockZ = cz + .72;
+  box(.17, .80, .42, M.woodM, ew - .085, y0 + 2.02, clockZ);
+  box(.20, .06, .46, M.woodD, ew - .10, y0 + 2.44, clockZ);
+  const dial = new THREE.Mesh(new THREE.CircleGeometry(.15, 26), M.paper);
+  dial.position.set(ew - .175, y0 + 2.19, clockZ); dial.rotation.y = -Math.PI / 2; root.add(dial);
+  for (let i = 0; i < 12; i++) {
+    const a = i / 12 * Math.PI * 2;
+    const t = new THREE.Mesh(new THREE.BoxGeometry(.004, .024, .007), M.dark);
+    t.position.set(ew - .181, y0 + 2.19 + Math.cos(a) * .118, clockZ + Math.sin(a) * .118);
+    t.rotation.x = -a; root.add(t);
+  }
+  const hourH = new THREE.Mesh(new THREE.BoxGeometry(.006, .078, .015), M.dark);
+  hourH.position.set(ew - .184, y0 + 2.215, clockZ); hourH.rotation.x = .55; root.add(hourH);
+  const minH = new THREE.Mesh(new THREE.BoxGeometry(.006, .112, .013), M.dark);
+  minH.position.set(ew - .184, y0 + 2.23, clockZ); minH.rotation.x = -1.1; root.add(minH);
+  box(.06, .32, .27, M.dark, ew - .03, y0 + 1.50, clockZ);
+  const pend = new THREE.Mesh(new THREE.CylinderGeometry(.055, .055, .012, 16), M.brass);
+  pend.rotation.z = Math.PI / 2; pend.position.set(ew - .05, y0 + 1.45, clockZ); root.add(pend);
+  const pRod = new THREE.Mesh(new THREE.BoxGeometry(.008, .28, .008), M.brass);
+  pRod.position.set(ew - .05, y0 + 1.62, clockZ); root.add(pRod);
+
+  // 两个壁柜
+  for (const [czz, mirror] of [[cz - .55, true], [cz - 1.65, false]]) {
+    box(.30, 2.05, .78, M.woodM, ew - .15, y0 + 1.06, czz);
+    box(.34, .08, .84, M.woodD, ew - .17, y0 + 2.10, czz);
+    const face = new THREE.Mesh(new THREE.PlaneGeometry(.64, 1.68),
+      mirror ? new THREE.MeshStandardMaterial({ color: '#b9c6c9', roughness: .04, metalness: .95 })
+             : M.woodD);
+    face.position.set(ew - .305, y0 + 1.06, czz); face.rotation.y = -Math.PI / 2; root.add(face);
+    if (mirror) {
+      box(.02, 1.76, .72, M.woodD, ew - .315, y0 + 1.06, czz);
+    }
+    box(.05, .05, .16, M.brass, ew - .31, y0 + .98, czz);
+  }
+
+  /* —— 西壁玻璃内窗的窗帘 —— */
+  for (let i = 0; i < 4; i++) {
+    const z = 1.55 + i * 0.92;
+    const c = new THREE.Mesh(new THREE.PlaneGeometry(.46, 1.85), M.cloth);
+    c.position.set(x1 + .12, y0 + 1.85, z - .52); c.rotation.y = Math.PI / 2; root.add(c);
+  }
+  // 窗楣
+  box(.12, .1, 3.9, M.woodD, x1 + .1, y0 + 2.86, cz - .05);
+
+  /* —— 交互热点 —— */
+  addPick(basin, '火盆', '木炭火盆',
+    '长桌下有一只烧木炭的火盆。1935 年 1 月正值寒冬，遵义阴冷潮湿，盆中跳动的炭火是这间 27 平方米会议室里唯一的暖意。',
+    '会议从 1 月 15 日开到 17 日，直到 17 日深夜才结束。');
+  addPick(shade, '洋油灯', '荷叶边盖洋油灯',
+    '屋子正中的顶壁上悬挂着一盏荷叶边盖的洋油灯，是会议室的主光源。',
+    '会议室原为房主柏辉章的小客厅，位于二楼东走道尽头，面积 27 平方米。');
+  addPick(tableTop, '长桌', '板栗色土漆长桌',
+    '长 200 厘米、宽 100 厘米、高 80 厘米。桌面边沿呈鱼背形，侧边四周为宽 15.8 厘米的薄木板边框，边框与桌腿连接处呈方宝瓶式装饰。质地坚硬、纹理清晰，桌面泛着温润的包浆。原物。',
+    '桌四周是一圈木边藤心折叠靠背椅，共 20 把，为出席遵义会议的 20 位人员所坐。');
+  addPick(dial, '挂钟', '木壳自鸣摆钟',
+    '会议室东壁的木制外壳自鸣机械摆钟，通体木色，造型典雅，原物。',
+    '就在这只挂钟的滴答声中，遵义会议开了三天。它是「真理在争论中越辩越明」的无声目击者。');
+  addPickAt(x2 - .4, y0 + 1.1, cz - 1.1, .5, 1.6, '壁柜',
+    '东壁两个壁柜（原物）',
+    '会议室东壁设置了一只挂钟和两个壁柜，其中一个壁柜上嵌着一面穿衣镜。',
+    '墙壁为淡雅的米白色，虽历经近百年岁月侵蚀，仍能窥见当年的规整模样。');
+}
+
+/* ============================================================
+   七、其他房间（史实标注 + 基础陈设）
+   ============================================================ */
+function buildOtherRooms() {
+  // 一楼作战室：墙上大幅地图 + 桌案
+  const ox = 4.3, oz = 3.2;
+  box(1.9, .08, 1.0, M.woodM, ox, .78, oz);
+  for (const sx of [-1, 1]) for (const sz of [-1, 1]) {
+    box(.07, .78, .07, M.woodM, ox + sx * .86, .39, oz + sz * .44);
+  }
+  const mapPlane = new THREE.Mesh(new THREE.PlaneGeometry(2.6, 1.5), M.paper);
+  mapPlane.position.set(ox, 2.1, oz - 2.95); root.add(mapPlane);
+  for (let i = 0; i < 5; i++) {
+    const line = new THREE.Mesh(new THREE.BoxGeometry(1.6 + i * .18, .012, .012), M.dark);
+    line.position.set(ox - .3 + i * .1, 2.1 - .5 + i * .25, oz - 2.93);
+    line.rotation.z = .2 - i * .1; root.add(line);
+  }
+  addPick(mapPlane, '作战地图', '一局作战室', '总司令部一局作战室设在一楼，正在遵义会议会议室的楼下。1935 年 1 月，红军总司令部随中央进驻柏辉章公馆，这里是长征途中最重要的指挥中枢之一。', '红军总司令部与一、三、五、九军团，二、六军团，四方面军，江西苏区中共分局的往来无线电，由跨院的机要人员收发电报。');
+
+  // 机要室：电台 + 条凳
+  const rx = 9.6;
+  box(1.2, .85, .7, M.woodM, rx, .43, 3.4);
+  for (let i = 0; i < 3; i++) {
+    const k = new THREE.Mesh(new THREE.CylinderGeometry(.05, .05, .03, 10), M.brass);
+    k.position.set(rx - .35 + i * .35, .88, 3.4); root.add(k);
+  }
+  box(1.6, .06, .4, M.woodM, rx, .45, 4.6);
+
+  // 住室：床 + 桌 + 行李
+  function bedroom(bx, bz, label, desc, extra) {
+    box(1.0, .42, 2.0, M.woodD, bx, .21, bz);
+    box(.96, .12, 1.4, M.cloth, bx, .48, bz + .2);
+    box(.34, .30, .34, M.cloth, bx - .7, .15, bz - .8);
+    box(.9, .05, .6, M.woodM, bx + 1.5, .74, bz + .3);
+    for (const sx of [-1, 1]) box(.06, .74, .06, M.woodM, bx + 1.5 + sx * .4, .37, bz + .3);
+    const p = addPickAt(bx, 1.2, bz, 1.2, 1.2, label, desc, extra);
+    return p;
+  }
+  bedroom(-4.8, 3.2, '周恩来住室', '遵义会议期间，红军总政委周恩来住二楼。会议室在二楼东走道尽头的同一层，从这间屋子沿走道向东即到。', '二楼还住着红军总司令朱德、总参谋长刘伯承。');
+  bedroom(-9.4, 3.2, '朱德、康克清住室', '遵义会议期间，红军总司令朱德与康克清住二楼。', '朱德在会上发言，明确支持毛泽东的正确主张。');
+  bedroom(-4.6, -4.2, '警卫人员住室', '一楼设有工作人员、警卫人员的住室。', '彭德怀、杨尚昆、刘少奇、李卓然等住一楼。');
+
+  // 二楼过厅：一张条案 + 一幅字
+  box(2.2, .06, .5, M.woodM, 0, B.f1 + .82, -6.6);
+  for (const sx of [-1, 1]) box(.08, .82, .08, M.woodM, sx * .95, B.f1 + .41, -6.6);
+}
+
+function addPickAt(x, y, z, w, h, name, title, body, meta) {
+  const proxy = new THREE.Mesh(new THREE.BoxGeometry(w, h, w),
+    new THREE.MeshBasicMaterial({ visible: false }));
+  proxy.position.set(x, y, z); root.add(proxy);
+  addPick(proxy, name, title, body, meta);
+  return proxy;
+}
+function addPick(obj, name, title, body, meta) {
+  obj.userData.pick = { name, title, body, meta };
+  pickables.push(obj);
+}
+
+/* ============================================================
+   八、光照（1935 年 1 月，遵义，冬日阴冷）
+   ============================================================ */
+function buildLights() {
+  scene.add(new THREE.HemisphereLight('#b6c2ce', '#3d3529', 0.52));
+  scene.add(new THREE.AmbientLight('#7d8794', 0.22));
+
+  // 冬日低角度阳光，从南偏西射入
+  const sun = new THREE.DirectionalLight('#ffdca8', 1.45);
+  sun.position.set(-26, 16, 34);
+  sun.castShadow = true;
+  sun.shadow.mapSize.set(2048, 2048);
+  Object.assign(sun.shadow.camera, { left: -26, right: 26, top: 26, bottom: -26, near: 1, far: 110 });
+  sun.shadow.bias = -.0006;
+  sun.shadow.normalBias = .03;
+  sun.shadow.camera.updateProjectionMatrix();
+  scene.add(sun, sun.target);
+
+  // 室内补光（让走廊和房间可辨）
+  for (const [x, y, z, i] of [[0, 3.2, 4.5, 2.2], [0, B.f1 + 3.0, 4.0, 2.4],
+                               [4.3, 2.6, 3.2, 1.6], [-4.8, 2.6, 3.2, 1.5],
+                               [-4.6, 2.4, -4.0, 1.4], [4.4, B.f1 + 2.2, 3.4, 1.2]]) {
+    const l = new THREE.PointLight('#ffdcb0', i, 8.5, 2);
+    l.position.set(x, y, z); scene.add(l);
+  }
+}
+
+/* ============================================================
+   九、玩家控制 + 碰撞
+   ============================================================ */
+const player = { x: 0, z: 7.0, y: 1.62, floor: 0, vy: 0 };
+let yaw = 0, pitch = -0.05;
+
+const keys = new Set();
+addEventListener('keydown', e => {
+  const k = e.key.toLowerCase();
+  keys.add(k);
+  if (k === 'e') tryPick();
+  if (['w', 'a', 's', 'd', ' '].includes(k)) e.preventDefault();
+});
+addEventListener('keyup', e => keys.delete(e.key.toLowerCase()));
+
+let locked = false;
+renderer.domElement.addEventListener('click', () => {
+  if (!locked && !document.getElementById('card').classList.contains('on')) {
+    renderer.domElement.requestPointerLock?.();
+  }
+});
+document.addEventListener('pointerlockchange', () => {
+  locked = document.pointerLockElement === renderer.domElement;
+});
+addEventListener('mousemove', e => {
+  if (!locked) return;
+  yaw -= e.movementX * 0.0022;
+  pitch -= e.movementY * 0.0022;
+  pitch = Math.max(-1.35, Math.min(1.35, pitch));
+});
+
+/* 移动端：左半屏摇杆，右半屏转向 */
+const touch = { move: null, look: null, dx: 0, dz: 0 };
+renderer.domElement.addEventListener('touchstart', e => {
+  for (const t of e.changedTouches) {
+    if (t.clientX < innerWidth / 2 && !touch.move) touch.move = { id: t.identifier, x: t.clientX, y: t.clientY };
+    else if (!touch.look) touch.look = { id: t.identifier, x: t.clientX, y: t.clientY };
+  }
+}, { passive: true });
+renderer.domElement.addEventListener('touchmove', e => {
+  for (const t of e.changedTouches) {
+    if (touch.move?.id === t.identifier) {
+      touch.dx = Math.max(-1, Math.min(1, (t.clientX - touch.move.x) / 60));
+      touch.dz = Math.max(-1, Math.min(1, (t.clientY - touch.move.y) / 60));
+    } else if (touch.look?.id === t.identifier) {
+      yaw -= (t.clientX - touch.look.x) * 0.006;
+      pitch -= (t.clientY - touch.look.y) * 0.006;
+      pitch = Math.max(-1.35, Math.min(1.35, pitch));
+      touch.look.x = t.clientX; touch.look.y = t.clientY;
+    }
+  }
+}, { passive: true });
+renderer.domElement.addEventListener('touchend', e => {
+  for (const t of e.changedTouches) {
+    if (touch.move?.id === t.identifier) { touch.move = null; touch.dx = touch.dz = 0; }
+    if (touch.look?.id === t.identifier) touch.look = null;
+  }
+}, { passive: true });
+
+const R = 0.32;
+function blocked(x, z) {
+  for (const s of solids) {
+    if (x > s.x1 - R && x < s.x2 + R && z > s.z1 - R && z < s.z2 + R) return true;
+  }
+  return false;
+}
+
+/* 楼梯：在楼梯区域内按 z 求高度 */
+const stairZ0 = 2.3, stairRun = .27, stairSteps = 18, stairRise = B.f1 / stairSteps;
+function stairHeight(x, z) {
+  if (Math.abs(x) > B.stairW / 2 - .06) return null;
+  const zEnd = stairZ0 - stairRun * stairSteps;
+  if (z > stairZ0 || z < zEnd - .1) return null;
+  const i = Math.floor((stairZ0 - z) / stairRun);
+  return Math.min(B.f1, stairRise * (i + 1));
+}
+
+/* ============================================================
+   十、交互
+   ============================================================ */
+const card = document.getElementById('card');
+const raycaster = new THREE.Raycaster();
+raycaster.far = 3.2;
+
+function tryPick() {
+  if (card.classList.contains('on')) { card.classList.remove('on'); return; }
+  raycaster.setFromCamera({ x: 0, y: 0 }, camera);
+  const hit = raycaster.intersectObjects(pickables, false)[0];
+  if (!hit) return;
+  const d = hit.object.userData.pick;
+  card.querySelector('h3').textContent = d.title;
+  card.querySelector('.sub').textContent = d.name;
+  card.querySelector('.body').innerHTML = `<p>${d.body}</p>` + (d.meta ? `<div class="meta">${d.meta}</div>` : '');
+  card.classList.add('on');
+  if (locked) document.exitPointerLock();
+}
+document.getElementById('cardX').onclick = () => card.classList.remove('on');
+addEventListener('keydown', e => { if (e.key === 'Escape') card.classList.remove('on'); });
+
+/* 准星指向热点时的提示 */
+function updateTip() {
+  if (card.classList.contains('on')) return;
+  raycaster.setFromCamera({ x: 0, y: 0 }, camera);
+  const hit = raycaster.intersectObjects(pickables, false)[0];
+  const tip = document.getElementById('tip');
+  if (hit) { tip.textContent = '按 E 查看 · ' + hit.object.userData.pick.name; tip.classList.add('on'); }
+  else tip.classList.remove('on');
+}
+
+/* 位置提示 */
+const whereEl = document.getElementById('where');
+function updateWhere() {
+  const y = player.y;
+  let label;
+  if (y > B.f1 + .5) {
+    if (player.x > 6.4 && player.z > .3 && player.z < 5.7) label = '二楼 · 遵义会议会议室';
+    else if (player.x > 1.6 && player.z > .3) label = '二楼东走道';
+    else if (player.x < -6.4) label = '二楼 · 朱德、康克清住室';
+    else if (player.x < -1.6) label = '二楼 · 周恩来住室';
+    else label = '二楼过厅';
+  } else {
+    if (player.z > 5.9) label = '正门前外廊';
+    else if (Math.abs(player.x) < 1.7 && player.z > 4.3) label = '一楼门厅';
+    else if (Math.abs(player.x) < 1.7 && player.z > -1.6) label = '楼梯间';
+    else if (player.x > 5.6) label = '一楼机要室';
+    else if (player.x > 1.7) label = '一楼作战室';
+    else if (player.x < -3.4) label = '一楼彭德怀、杨尚昆住室';
+    else if (player.x < -1.7) label = '一楼警卫人员住室';
+    else label = '一楼后厅';
+  }
+  whereEl.innerHTML = '遵义会议会址 · <b>' + label + '</b>';
+}
+
+/* ============================================================
+   十一、主循环
+   ============================================================ */
+let last = performance.now();
+const clock = new THREE.Clock();
+
+function frame(now) {
+  const dt = Math.min(0.05, (now - last) / 1000);
+  last = now;
+
+  // 视角
+  camera.rotation.set(0, 0, 0);
+  camera.rotateY(yaw);
+  camera.rotateX(pitch);
+
+  // 移动
+  let fw = 0, sd = 0;
+  if (keys.has('w') || keys.has('arrowup')) fw += 1;
+  if (keys.has('s') || keys.has('arrowdown')) fw -= 1;
+  if (keys.has('a') || keys.has('arrowleft')) sd -= 1;
+  if (keys.has('d') || keys.has('arrowright')) sd += 1;
+  fw -= touch.dz; sd += touch.dx;
+  const run = keys.has('shift') ? 2.05 : 1.0;
+  const speed = 2.35 * run;
+
+  if (fw || sd) {
+    const len = Math.hypot(fw, sd) || 1;
+    // 相机默认朝 -Z；yaw 绕 Y 轴旋转后，前方为 (-sin, -cos)，右方为 (cos, -sin)
+    const dirX = -Math.sin(yaw), dirZ = -Math.cos(yaw);
+    const rightX = Math.cos(yaw), rightZ = -Math.sin(yaw);
+    const nx = player.x + ((fw / len) * dirX + (sd / len) * rightX) * speed * dt;
+    const nz = player.z + ((fw / len) * dirZ + (sd / len) * rightZ) * speed * dt;
+    if (!blocked(nx, player.z)) player.x = nx;
+    if (!blocked(player.x, nz)) player.z = nz;
+  }
+  player.x = Math.max(-B.halfW + .5, Math.min(B.halfW - .5, player.x));
+  player.z = Math.max(B.zBack + .5, Math.min(B.halfD + .4, player.z));
+
+  // 高度：楼梯 / 楼层
+  const sh = stairHeight(player.x, player.z);
+  let targetY = 1.62;
+  if (sh !== null) targetY = sh + 1.62;
+  else if (player.y > B.f1 + .6) targetY = B.f1 + 1.62;
+  else if (player.z < -1.4 && Math.abs(player.x) < B.corr) targetY = B.f1 + 1.62;
+  player.y += (targetY - player.y) * Math.min(1, dt * 11);
+
+  camera.position.set(player.x, player.y, player.z);
+
+  updateTip();
+  updateWhere();
+
+  renderer.render(scene, camera);
+  requestAnimationFrame(frame);
+}
+
+/* ============================================================
+   十二、启动
+   ============================================================ */
+buildShell();
+buildMeetingRoom();
+buildOtherRooms();
+buildLights();
+
+// URL 参数便于定位与截图：?x=9.6&z=3&y=1（y=1 表示二楼）
+const qs = new URLSearchParams(location.search);
+if (qs.has('x')) player.x = parseFloat(qs.get('x'));
+if (qs.has('z')) player.z = parseFloat(qs.get('z'));
+if (qs.has('yaw')) yaw = parseFloat(qs.get('yaw'));
+if (qs.has('pitch')) pitch = parseFloat(qs.get('pitch'));
+if (qs.get('y') === '1') player.y = B.f1 + 1.62;
+
+addEventListener('resize', () => {
+  camera.aspect = innerWidth / innerHeight;
+  camera.updateProjectionMatrix();
+  renderer.setSize(innerWidth, innerHeight);
+});
+
+document.getElementById('boot').classList.add('off');
+requestAnimationFrame(frame);
+</script>
+</body>
+</html>

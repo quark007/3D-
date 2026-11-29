@@ -38,6 +38,34 @@
     return scene;
   }
 
+  /* ========== 右上角常驻操作指南卡片（挂 body，避免被场景 root 重建清空） ========== */
+  let helpCard = null;
+  function ensureHelpCard() {
+    if (helpCard?.isConnected) return helpCard;
+    helpCard = document.createElement('aside');
+    helpCard.className = 'czmw-help-card';
+    helpCard.id = 'czmw-help-card';
+    helpCard.dataset.czmwUi = 'true';
+    helpCard.setAttribute('aria-label', '操作指南');
+    helpCard.innerHTML = `
+      <div class="czmw-help-head"><span>行军操作</span><button type="button" class="czmw-help-fold" data-czmw-ui="true" aria-label="折叠操作指南">−</button></div>
+      <div class="czmw-help-body">
+        <div class="czmw-help-row"><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd><span>行军</span></div>
+        <div class="czmw-help-row"><kbd>Shift</kbd><span>疾跑</span></div>
+        <div class="czmw-help-row"><kbd>C</kbd><span>漫步</span></div>
+        <div class="czmw-help-row"><kbd>拖拽</kbd><kbd>Alt</kbd><span>环顾四周</span></div>
+        <div class="czmw-help-row"><kbd>E</kbd><span>互动 / 调查</span></div>
+      </div>`;
+    const fold = helpCard.querySelector('.czmw-help-fold');
+    fold.addEventListener('click', () => {
+      const folded = helpCard.classList.toggle('is-folded');
+      fold.textContent = folded ? '+' : '−';
+      fold.setAttribute('aria-label', folded ? '展开操作指南' : '折叠操作指南');
+    });
+    document.body.append(helpCard);
+    return helpCard;
+  }
+
   async function mount(container, opts) {
     if (!container || !opts) throw Error('mount 需要 container 与参数');
     const { chapterId, sceneId } = opts;
@@ -80,8 +108,24 @@
     scene.anchorEntities=anchorsMod.anchors;
     const ambient = M.ambient.create(scene, view);
 
+    /* 轻量音效 + 研学卡片：首次用户手势后才解锁 AudioContext */
+    const audio = M.audio?.create();
+    ensureHelpCard();
+    M.studyCards?.install({
+      onOpen() { pause('study'); audio?.paper(true); },
+      onClose() { resume('study'); audio?.paper(false); }
+    });
+    const unlockAudio = () => {
+      audio?.unlock();
+      window.removeEventListener('pointerdown', unlockAudio);
+      window.removeEventListener('keydown', unlockAudio);
+    };
+    /* capture 阶段监听，避免被控件层的 stopPropagation 吞掉首次手势 */
+    window.addEventListener('pointerdown', unlockAudio, true);
+    window.addEventListener('keydown', unlockAudio, true);
+
     const guidePin=document.createElement('div');guidePin.className='czmw-guide87';guidePin.hidden=true;container.append(guidePin);
-    const session = { container, scene, grid, view, player,pin,guidePin, guide:null, route:[],routeAt:0, routeCell:'', anchorsMod, ambient, chapterId, sceneId, dead: false, lastNear: null };
+    const session = { container, scene, grid, view, player,pin,guidePin, guide:null, route:[],routeAt:0, routeCell:'', anchorsMod, ambient, audio, unlockAudio, chapterId, sceneId, dead: false, lastNear: null };
     if (view) view.session = session;
 
     /* 输入 */
@@ -91,7 +135,10 @@
         if (pauses.size || session.dead) return;
         if (session.view?.handleInteract?.()) return;
         const near = session.lastNear;
-        if (near) dispatchInteract(session, near.anchorId);
+        if (!near) return;
+        /* 微观研学锚点走独立图文卡片，不进入主线剧情链 */
+        if (M.studyCards?.isStudyAnchor(near.anchorId)) { M.studyCards.open(near.anchorId); return; }
+        dispatchInteract(session, near.anchorId);
       },
       onTap(sx, sy) {
         if (pauses.size || session.dead) return;
@@ -101,7 +148,11 @@
         /* 点按落在锚点附近 → 直接交互；否则寻路移动 */
         let hit = null;
         for (const a of anchorsMod.anchors) if (a.enabled && Math.hypot(a.x - w.x, a.y - w.y) < 2.2) { hit = a; break; }
-        if (hit && Math.hypot(hit.x - player.x, hit.y - player.y) <= M.anchors.NEAR) { dispatchInteract(session, hit.anchorId); return; }
+        if (hit && Math.hypot(hit.x - player.x, hit.y - player.y) <= M.anchors.NEAR) {
+          if (M.studyCards?.isStudyAnchor(hit.anchorId)) M.studyCards.open(hit.anchorId);
+          else dispatchInteract(session, hit.anchorId);
+          return;
+        }
         if (hit) { const p = M.path.findPath(grid, player.x, player.y, hit.x, hit.y - 1.2); if (p) player.moveTo(p); return; }
         const path = M.path.findPath(grid, player.x, player.y, w.x, w.y);
         if (path) player.moveTo(path);
@@ -135,6 +186,9 @@
         player.advance(dt, direction, input.wantsRun?.(), input.wantsWalk?.(),
           cameraRelative ? movement.y : undefined);
       }
+      /* 脚步声随移动档位触发，环境音在暂停时自动压低 */
+      const speed = input.wantsRun?.() ? 'run' : input.wantsWalk?.() ? 'walk' : 'normal';
+      audio?.update(dt, !paused && player.moving, speed);
       ambient.update(paused ? 0 : dt); /* 暂停时环境动画减速但不冻结（对话框背景仍活着） */
       const inside = view.isIndoors?.();
       const target = inside && !paused && view.getIndoorTarget();
@@ -143,7 +197,7 @@
       if (touchTarget !== session.lastTouchTarget) {
         session.lastTouchTarget = touchTarget;
         session.lastNear = near;
-        input.showAction(!!touchTarget, target ? (target.type === 'door' ? '返回前院' : '查看考据') : near ? (near.kind === 'npc' ? '交谈' : near.kind === 'exit' ? '前往' : '查看') : '交互');
+        input.showAction(!!touchTarget, target ? (target.type === 'door' ? '返回前院' : '查看考据') : near ? (near.kind === 'npc' ? '交谈' : near.kind === 'exit' ? '前往' : near.kind === 'study' ? '调查' : '查看') : '交互');
       }
       view.follow(player, dt);
       anchorsMod.layout(view.cam, project, view.getCameraMode?.() === 'fps' || near?.anchorId === 'chapter-3/anchor-indoor-meeting-room', target?.data || near);
@@ -229,10 +283,11 @@
     if (!live || live.dead) return; /* 未挂载时暂停是安全空操作 */
     pauses.add(r);
     live.input.setEnabled(false);live.player.stop();
+    live.audio?.setPaused(true);
   }
   function resume(reason) {
     pauses.delete(typeof reason === 'symbol' ? reason : String(reason || 'default'));
-    if(live&&!live.dead&&!pauses.size)live.input.setEnabled(true);
+    if(live&&!live.dead&&!pauses.size){live.input.setEnabled(true);live.audio?.setPaused(false);}
   }
   function applyState(viewState) {
     if (!live || live.dead) return;
@@ -271,6 +326,11 @@
     const s = live; live = null; s.dead = true;
     const scene = s.scene;
     try { s.input && s.input.dispose(); } catch { /* 释放继续 */ }
+    try { s.unlockAudio && (window.removeEventListener('pointerdown', s.unlockAudio, true), window.removeEventListener('keydown', s.unlockAudio, true)); } catch {}
+    try { M.studyCards?.hide(); M.studyCards?.install({}); } catch {}
+    try { s.audio && s.audio.dispose(); } catch {}
+    s.unlockAudio = null; s.audio = null;
+    helpCard?.remove(); helpCard = null;
     s.pin?.remove();
     s.guidePin?.remove();
     try { s.anchorsMod && s.anchorsMod.dispose(); } catch { /* 释放继续 */ }
@@ -282,6 +342,8 @@
   /* ========== 导出 ========== */
   NS.mount = mount; NS.snapshot = snapshot; NS.pause = pause; NS.resume = resume;
   NS.applyState = applyState; NS.destroy = destroy;
+  NS._session = () => live;
+  NS.enterMeetingRoom = () => live?.view?.enterMeetingRoom?.();
   NS.setCameraMode = setCameraMode; NS.getCameraMode = getCameraMode;
   NS.setGuide=setGuide;NS.walkToGuide=walkToGuide;
   Object.defineProperty(NS,'performance',{get:()=>live?{...live.view.stats,cacheEntries:M.painter.cacheSize}:null});

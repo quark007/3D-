@@ -29,13 +29,13 @@
   async function start() {
     const ready = await until(() =>
       window.CZMarchEntry && window.CZMarchWorldManifest?.scenes?.length >= 12 &&
-      window.GameState && window.GameShell && window.CZMarchUI && window.CZMarchRegistry
+      typeof GameState !== 'undefined' && typeof GameShell !== 'undefined' && window.CZMarchUI && window.CZMarchRegistry
     );
     if (!ready) { note('剧情模块载入超时，请刷新重试。'); return; }
 
     // 预置岗位：仅在尚未选择角色时设置，避免覆盖真实存档。
-    if (!window.GameState.character) {
-      try { window.GameState.selectCharacter(role); } catch (error) { note('预置岗位失败：' + error.message); return; }
+    if (!GameState.character) {
+      try { GameState.selectCharacter(role); } catch (error) { note('预置岗位失败：' + error.message); return; }
     }
     // 直接隐藏标题屏（不调用 GameShell.enter，避免触发开场动画/选角面板挡住地图）。
     try {
@@ -53,10 +53,22 @@
 
     note(`正在进入第 ${chapter} 章立体剧情地图…`);
     let ok = false;
-    try { ok = await window.CZMarchEntry.launch(chapter); }
-    catch (error) { note('进入地图失败：' + error.message); return; }
+    try {
+      const root = document.getElementById('march83-root') || (() => {
+        const s = document.createElement('section'); s.id = 'march83-root'; document.body.append(s); return s;
+      })();
+      root.hidden = false;
+      ok = await window.CZMarchStory.boot({ container: root, world: window.CZMarchWorld, chapterId: chapter, sceneManifest: window.CZMarchWorldManifest, fresh: true });
+    } catch (error) { console.info('[map-play] 直接启动立体场景失败：', error); }
+    if (!ok) {
+      try { ok = await window.CZMarchEntry.launch(chapter,{fresh:true}); }
+      catch (error) { note('进入地图失败：' + error.message); return; }
+    }
     if (!ok) { note('地图未启动，请查看控制台提示。'); return; }
     let n = document.getElementById('mapPlayNotice'); if (n) n.remove();
+    if (chapter === 3 && /[?&]room=meeting/.test(location.search)) {
+      setTimeout(() => { try { window.CZMarchWorld?.enterMeetingRoom?.(); } catch (e) { console.info('[map-play] 进入会议室失败', e); } }, 2600);
+    }
     // 首帧后给出操作说明，随后淡出。
     const tip = document.createElement('aside');
     tip.style.cssText = 'position:fixed;right:16px;bottom:16px;z-index:99999;max-width:min(420px,90vw);padding:10px 14px;border-radius:8px;background:#1c2a24e8;color:#f3e6c8;border:1px solid #bca87b80;font:13px/1.6 system-ui,sans-serif';

@@ -608,6 +608,13 @@
           "label": "继续下一站",
           "x": 57,
           "y": 60
+        },
+        {
+          "anchorId": "chapter-3/anchor-indoor-meeting-room",
+          "kind": "task",
+          "label": "遵义会议 · 进二楼会议室",
+          "x": 81,
+          "y": 37
         }
       ]
     },

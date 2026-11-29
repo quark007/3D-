@@ -104,7 +104,10 @@
   async function mount(chapterId,sceneId,spawn=null){
     const token=epoch, target=sceneRecord(chapterId,sceneId);if(!target)throw Error('A方场景清单缺少 '+sceneId);
     const anchors=target.anchors || [],local=list(chapterId,sceneId);
-    for(const a of anchors)if(!a.anchorId || !['npc','task','exit'].includes(a.kind) || !Number.isFinite(a.x) || !Number.isFinite(a.y))throw Error('A方锚点缺少稳定ID或有效地面坐标');
+    for(const a of anchors){
+      if(!['npc','task','exit'].includes(a.kind))continue; /* 决策/工坊等界面层锚点没有地面坐标，不参与地面校验 */
+      if(!a.anchorId || !Number.isFinite(a.x) || !Number.isFinite(a.y))throw Error('A方锚点缺少稳定ID或有效地面坐标');
+    }
     // AI 行动研判是界面层可选入口，没有地面交互锚点；把它算进校验会让每一章
     // 都因 chapter-N/ai-decision 被硬拦在场景外。其余对话/任务/出口仍严格校验。
     for(const r of local)if(r.kind!=='decision'&&!anchors.some(a=>a.anchorId===r.anchorId))throw Error('A方锚点未映射：'+r.storyId+' → '+r.anchorId);

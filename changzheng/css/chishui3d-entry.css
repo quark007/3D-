@@ -12,12 +12,16 @@
 .chishui3d-dialog>iframe{position:absolute;top:48px;left:0;width:100%;height:calc(100% - 48px);
   border:0;background:#10160f}
 /* 直接挂 body：行走剧情场景是 z-index:10000 的全屏层，挂在 dock 里会被盖住。 */
-.chishui3d-entry{position:fixed;right:14px;bottom:142px;z-index:40000;white-space:nowrap;
-  padding:9px 15px!important;min-height:38px;border-radius:20px!important;
-  background:#1e2b23ee!important;border:1px solid #b18b5b!important;color:#f0e5d0!important;
-  font:500 13px/1.4 var(--font-ui,system-ui)!important;cursor:pointer;opacity:.78;
-  box-shadow:0 4px 16px #0007;transition:opacity .2s,transform .2s}
-.chishui3d-entry:hover{opacity:1;transform:translateY(-2px)}
+.chishui3d-entry{position:fixed;right:14px;top:calc(50% + 26px);bottom:auto;z-index:40000;white-space:nowrap;
+  width:184px;height:36px;min-height:36px;max-height:36px;box-sizing:border-box;
+  display:inline-flex;align-items:center;justify-content:center;gap:6px;
+  padding:0 12px!important;border-radius:8px!important;
+  background:rgba(18,28,23,.84)!important;border:1px solid rgba(201,168,102,.5)!important;color:#efe2c4!important;
+  backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);
+  font:500 12.5px/1 var(--font-ui,system-ui,"Microsoft YaHei",sans-serif)!important;letter-spacing:.03em;cursor:pointer;opacity:.92;
+  box-shadow:0 6px 20px rgba(0,0,0,.38);transition:opacity .2s,transform .2s,border-color .2s}
+.chishui3d-entry:hover{opacity:1;border-color:rgba(235,204,138,.88)!important;transform:translateY(-1px)}
+body.at-title .chishui3d-entry{top:auto!important;bottom:22px!important;right:22px!important;width:auto!important;padding:0 16px!important}
 .chishui3d-entry.is-current{opacity:1;background:#8a3a2c!important;border-color:#e0b277!important;
   color:#fff3dc!important;box-shadow:0 0 0 2px #e0b27755,0 0 16px #d6a68c66}
 .chishui3d-entry.is-current::before{content:'● ';color:#e8c48b}
@@ -25,5 +29,6 @@
 @media(max-width:700px){
   .chishui3d-dialog>header{height:44px;padding:0 10px;font-size:13px}
   .chishui3d-dialog>iframe{top:44px;height:calc(100% - 44px)}
-  .chishui3d-entry{right:8px;bottom:132px;font-size:11px!important;padding:8px 11px!important}
+  .chishui3d-entry{right:10px;top:auto;bottom:80px;width:156px;height:34px;min-height:34px;max-height:34px;font-size:11.5px!important;padding:0 8px!important}
+  body.at-title .chishui3d-entry{bottom:14px!important;right:14px!important;width:auto!important;padding:0 12px!important}
 }

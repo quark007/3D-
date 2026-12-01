@@ -93,3 +93,228 @@
 .czmw-relic-footer{display:flex;justify-content:space-between;align-items:center;margin-top:8px;padding-top:12px;border-top:1px solid #3c4940;font-size:12px;color:#9c978b;font-family:system-ui,sans-serif}
 .czmw-relic-close{min-height:32px;padding:4px 14px;border:1px solid #bba87c88;border-radius:4px;background:#2a3d31;color:#f2e9d2;cursor:pointer;font:inherit;font-size:12px}
 .czmw-relic-close:hover{background:#395242}
+
+/* ===== 右上角极简操作指南卡片（body 级，常被 CZMarchStory root 重建，故不挂容器内） ===== */
+.czmw-help-card{position:fixed;right:14px;top:92px;z-index:28;width:188px;box-sizing:border-box;
+  background:rgba(24,36,29,.84);border:1px solid rgba(214,185,122,.55);border-radius:8px;
+  box-shadow:0 5px 20px rgba(0,0,0,.34);color:#f1e6ca;font:12px/1.45 system-ui,sans-serif;
+  backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);user-select:none;pointer-events:auto}
+.czmw-help-head{display:flex;align-items:center;justify-content:space-between;padding:7px 10px;
+  border-bottom:1px solid rgba(214,185,122,.26);font-weight:600;letter-spacing:.08em;color:#efd9a4;font-size:11px}
+.czmw-help-fold{width:24px;height:24px;padding:0;border:1px solid rgba(214,185,122,.4);border-radius:4px;
+  background:rgba(238,225,188,.08);color:#ffefc4;font:600 14px/1 system-ui;cursor:pointer}
+.czmw-help-fold:hover{background:rgba(238,225,188,.2)}
+.czmw-help-body{display:grid;gap:5px;padding:9px 10px 11px}
+.czmw-help-card.is-folded .czmw-help-body{display:none}
+.czmw-help-row{display:flex;align-items:center;gap:4px;flex-wrap:wrap}
+.czmw-help-row kbd{display:inline-block;min-width:21px;padding:2px 5px;border:1px solid rgba(226,205,155,.5);
+  border-bottom-width:2px;border-radius:4px;background:rgba(238,225,188,.12);color:#ffefc4;text-align:center;
+  font:600 11px/1.3 ui-monospace,SFMono-Regular,Consolas,monospace}
+.czmw-help-row span{margin-left:auto;color:#e8dcbe;font-size:11px}
+@media(max-width:700px){.czmw-help-card{top:auto;bottom:100px;right:10px;width:154px;font-size:11px}.czmw-help-row kbd{font-size:10px;min-width:18px;padding:1px 4px}}
+@media(max-height:500px){.czmw-help-card{top:10px;right:10px;width:168px}.czmw-help-body{gap:3px;padding:6px 8px 8px}}
+
+/* ===== 微观研学图文卡片（精美羊皮纸 + 翻页入场） ===== */
+.cz-study-layer{position:fixed;inset:0;z-index:120;display:grid;place-items:center;padding:20px;
+  background:rgba(10,16,13,.66);backdrop-filter:blur(3px);-webkit-backdrop-filter:blur(3px)}
+.cz-study-layer[hidden]{display:none!important}
+.cz-study-card{width:min(880px,95vw);max-height:min(90vh,760px);box-sizing:border-box;overflow:hidden;
+  background:linear-gradient(155deg,#f5ecd3 0%,#eadfc0 55%,#ddceaa 100%);
+  border:2px solid #a98a52;border-radius:12px;color:#3a3124;
+  box-shadow:0 22px 70px rgba(0,0,0,.6),inset 0 0 0 1px rgba(255,252,236,.75);
+  transform:perspective(1200px) translateY(18px) rotateX(-5deg) scale(.985);opacity:0;
+  transition:transform .36s cubic-bezier(.18,.82,.22,1),opacity .26s ease}
+.cz-study-card.is-open{transform:perspective(1200px) none;opacity:1}
+.cz-study-card::before{content:'';position:absolute;inset:0;pointer-events:none;opacity:.22;
+  background-image:repeating-linear-gradient(0deg,transparent 0 3px,rgba(120,96,54,.055) 3px 4px)}
+.cz-study-paper{position:relative;display:flex;flex-direction:column;max-height:inherit}
+.cz-study-head{display:flex;align-items:center;justify-content:space-between;gap:12px;
+  padding:12px 20px;background:linear-gradient(90deg,#2c3a2f,#3f513b);color:#f0dfb2;
+  border-bottom:3px solid #b89657}
+.cz-study-eyebrow{font:600 12px/1.4 system-ui,sans-serif;letter-spacing:.16em}
+.cz-study-close{width:32px;height:32px;flex:none;border:1px solid #d9c58e;border-radius:50%;
+  background:rgba(0,0,0,.18);color:#f7e9c2;font:400 20px/1 system-ui;cursor:pointer}
+.cz-study-close:hover{background:rgba(255,255,255,.15)}
+.cz-study-scroll{overflow:auto;padding:18px 22px 14px;scrollbar-color:#a98a52 #e8dcbb}
+.cz-study-art{margin:0 0 14px;border:1px solid #b8a476;border-radius:6px;overflow:hidden;
+  background:#ded2b1;box-shadow:inset 0 0 18px rgba(60,44,20,.16)}
+.cz-study-art svg{display:block;width:100%;height:auto;max-height:190px}
+.cz-study-title{margin:0 0 4px;font:700 clamp(20px,3.4vw,30px)/1.25 "Noto Serif SC","Songti SC",serif;
+  color:#2f3a2b;letter-spacing:.03em}
+.cz-study-sub{margin:0 0 16px;font:13px/1.5 system-ui,sans-serif;color:#7a6544;
+  padding-bottom:10px;border-bottom:1px dashed #b8a476}
+.cz-study-sections{display:grid;gap:13px}
+.cz-study-section h3{margin:0 0 4px;font:700 14px/1.4 "Noto Serif SC","Songti SC",serif;color:#5a452b}
+.cz-study-section h3::before{content:'◆';color:#a03a2c;font-size:10px;margin-right:7px}
+.cz-study-section p{margin:0;font:13px/1.78 system-ui,sans-serif;color:#40382a;text-align:justify}
+.cz-study-value{margin:18px 0 8px;padding:12px 15px;border-left:4px solid #a03a2c;border-radius:0 6px 6px 0;
+  background:linear-gradient(90deg,rgba(160,58,44,.1),rgba(160,58,44,.02))}
+.cz-study-value strong{display:block;margin-bottom:4px;font:700 13px/1.4 system-ui,sans-serif;color:#8f3327;letter-spacing:.1em}
+.cz-study-value p{margin:0;font:13px/1.7 system-ui,sans-serif;color:#40382a}
+.cz-study-source{margin:10px 0 0;font:11px/1.5 system-ui,sans-serif;color:#8a795a}
+.cz-study-foot{display:flex;align-items:center;justify-content:space-between;gap:10px;
+  padding:10px 20px;background:rgba(60,48,28,.09);border-top:1px solid #b8a476;
+  font:11px/1.4 system-ui,sans-serif;color:#7a6544}
+.cz-study-ok{padding:7px 18px;border:1px solid #7b6642;border-radius:5px;background:#3f513b;color:#f5e8ca;
+  font:600 12px/1 system-ui,sans-serif;cursor:pointer}
+.cz-study-ok:hover{background:#2c3a2f}
+@media(max-width:700px){.cz-study-layer{padding:8px}.cz-study-scroll{padding:12px 14px}.cz-study-head{padding:9px 12px}
+  .cz-study-foot{padding:8px 12px}.cz-study-foot span{display:none}.cz-study-art svg{max-height:140px}}
+@media(prefers-reduced-motion:reduce){.cz-study-card{transition:none;transform:none;opacity:1}}
+
+/* ===== 博物馆数字展厅级 3D HUD、考据弹窗与序幕加载屏升级 ===== */
+.czmw-camera-controls{top:12px;right:12px;gap:8px;align-items:center}
+.czmw-camera-mode{
+  min-height:36px!important;height:36px;padding:0 13px;border-radius:8px;
+  background:rgba(15,25,20,.68);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);
+  border:1px solid rgba(214,185,122,.44);color:#f3e7ca;font-size:12.5px;font-weight:500;letter-spacing:.04em;
+  box-shadow:0 6px 20px rgba(0,0,0,.28);cursor:pointer;transition:background-color .18s ease,border-color .18s ease
+}
+.czmw-camera-mode:hover:not(:disabled){background:rgba(26,42,33,.84);border-color:rgba(235,206,142,.82)}
+.czmw-settings90{
+  padding:0 11px;border-radius:8px;background:rgba(15,25,20,.68);
+  backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);
+  border:1px solid rgba(214,185,122,.4);box-shadow:0 6px 20px rgba(0,0,0,.28)
+}
+.czmw-settings90 summary{min-height:36px;font-size:12.5px;letter-spacing:.03em}
+
+/* 右上角极简操作指南：通透毛玻璃，更轻不遮挡画面 */
+.czmw-help-card{
+  top:58px;right:12px;width:174px;
+  background:rgba(14,23,18,.64);border:1px solid rgba(214,185,122,.34);border-radius:10px;
+  box-shadow:0 10px 28px rgba(0,0,0,.32);
+  backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px)
+}
+.czmw-help-head{padding:6px 10px;border-bottom:1px solid rgba(214,185,122,.2);font-size:11px;letter-spacing:.12em;color:#e6ce96}
+.czmw-help-fold{width:22px;height:22px;border-radius:5px;border-color:rgba(214,185,122,.35)}
+.czmw-help-body{gap:5px;padding:8px 10px 10px}
+.czmw-help-row kbd{
+  border-color:rgba(226,205,155,.4);background:rgba(255,244,214,.09);color:#f9e8be;border-radius:4px
+}
+.czmw-help-row span{color:rgba(236,225,198,.86);font-size:11px}
+
+/* 交互提示气泡 & 引导标 & 主交互按钮：博物馆展厅质感 */
+.czmw-tip{
+  padding:7px 14px;border-radius:999px;gap:7px;
+  background:rgba(15,24,19,.74);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);
+  border:1px solid rgba(220,192,130,.52);color:#f6ecd4;font-size:13px;letter-spacing:.03em;
+  box-shadow:0 8px 26px rgba(0,0,0,.38)
+}
+.czmw-guide87{
+  padding:7px 13px;border-radius:8px;
+  background:rgba(16,28,22,.76);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);
+  border:1px solid rgba(224,196,134,.52);border-left:3px solid #e6c67e;
+  color:#fbf0d4;font-size:12px;letter-spacing:.03em;box-shadow:0 8px 24px rgba(0,0,0,.35)
+}
+.czmw-act{
+  right:18px;bottom:18px;min-width:96px;min-height:44px;padding:10px 20px;border-radius:10px;
+  background:rgba(24,44,34,.82);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);
+  border:1px solid rgba(222,193,130,.64);color:#fbf0d6;font-size:14.5px;font-weight:600;letter-spacing:.08em;
+  box-shadow:0 10px 28px rgba(0,0,0,.42);cursor:pointer;transition:background-color .18s ease,transform .16s ease
+}
+.czmw-act:hover{background:rgba(38,66,51,.92);border-color:#efd090;transform:translateY(-1px)}
+
+/* 触控摇杆：更轻盈半透明磨砂，不遮挡 3D 地面石板 */
+.czmw-stick86{
+  width:100px;height:100px;
+  background:radial-gradient(circle,rgba(232,212,164,.12) 0%,rgba(14,24,19,.46) 100%);
+  backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);
+  border:1px solid rgba(222,196,138,.42);box-shadow:0 6px 20px rgba(0,0,0,.25)
+}
+.czmw-stick86::before{color:rgba(244,232,202,.32);font-size:22px}
+.czmw-knob86{
+  width:38px;height:38px;background:rgba(244,235,212,.82);
+  border:1.5px solid rgba(214,185,122,.85);box-shadow:0 3px 10px rgba(0,0,0,.38)
+}
+.czmw-control-hint86{
+  background:rgba(14,24,19,.56);backdrop-filter:blur(6px);border:1px solid rgba(214,185,122,.22);
+  border-radius:6px;padding:3px 6px;color:rgba(240,230,204,.82);text-align:center
+}
+
+/* 史料考据弹窗：博物馆数字展签卡片 */
+.czmw-relic-modal{background:rgba(7,12,9,.72);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px)}
+.czmw-relic-card{
+  max-width:min(92%,540px);padding:28px 32px;border-radius:12px;gap:14px;
+  background:linear-gradient(160deg,rgba(24,36,29,.96),rgba(14,22,18,.98));
+  border:1px solid rgba(216,187,124,.52);
+  box-shadow:0 26px 70px rgba(0,0,0,.72),inset 0 1px 0 rgba(255,244,214,.14)
+}
+.czmw-relic-card::before{
+  content:'';position:absolute;left:28px;right:28px;top:0;height:2px;
+  background:linear-gradient(90deg,transparent,rgba(228,197,130,.85),transparent)
+}
+.czmw-relic-badge{
+  padding:3px 10px;border-radius:4px;font-size:11px;letter-spacing:.14em;
+  background:rgba(214,185,122,.14);color:#ebd299;border:1px solid rgba(214,185,122,.42)
+}
+.czmw-relic-title{font-size:clamp(20px,3vw,24px);color:#fbf0d6;letter-spacing:.05em}
+.czmw-relic-meta{font-size:12.5px;color:#b8ad94;letter-spacing:.04em}
+.czmw-relic-desc{font-size:clamp(14px,1.8vw,15.5px);line-height:1.9;color:#e6dcc6;text-align:justify}
+.czmw-relic-footer{margin-top:10px;padding-top:14px;border-top:1px solid rgba(214,185,122,.2)}
+.czmw-relic-close{
+  min-height:34px;padding:6px 18px;border-radius:7px;
+  border:1px solid rgba(214,185,122,.5);background:rgba(42,63,50,.85);color:#f7edd4;
+  transition:background-color .16s ease,border-color .16s ease
+}
+.czmw-relic-close:hover{background:rgba(58,86,68,.95);border-color:#efd090}
+
+/* 3D 场景加载过渡屏：展厅序幕 + 流动进度条 + 历史小贴士轮播 */
+.czmw-loading3d{
+  position:absolute;inset:0;z-index:40;display:grid;place-items:center;padding:28px;
+  background:radial-gradient(ellipse at 50% 35%,rgba(36,54,44,.96) 0%,rgba(14,23,19,.99) 72%);
+  color:#efe5cc;font:14px/1.7 system-ui,"Microsoft YaHei",sans-serif;
+  transition:opacity .35s ease
+}
+.czmw-loading3d.is-leaving{opacity:0;pointer-events:none}
+.czmw-load-panel{
+  width:min(520px,92%);padding:30px 32px 26px;box-sizing:border-box;border-radius:14px;
+  background:rgba(15,24,19,.74);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);
+  border:1px solid rgba(214,185,122,.36);
+  box-shadow:0 24px 64px rgba(0,0,0,.55),inset 0 1px 0 rgba(255,244,214,.09);
+  display:flex;flex-direction:column;align-items:center;text-align:center;gap:14px
+}
+.czmw-load-eyebrow{font-size:11.5px;letter-spacing:.22em;color:#cfb682;text-transform:uppercase}
+.czmw-load-title{
+  margin:0;font:600 clamp(22px,3.6vw,30px)/1.3 "Noto Serif SC","Songti SC",serif;
+  color:#fbf0d6;letter-spacing:.12em
+}
+.czmw-load-stage{font-size:13px;color:rgba(232,221,196,.85);letter-spacing:.04em}
+.czmw-load-bar{
+  position:relative;width:100%;height:5px;border-radius:999px;overflow:hidden;
+  background:rgba(255,244,214,.12);border:1px solid rgba(214,185,122,.22)
+}
+.czmw-load-fill{
+  position:relative;height:100%;width:12%;border-radius:999px;
+  background:linear-gradient(90deg,#9f3d2b,#d9b46c,#f2daa0);
+  transition:width .55s cubic-bezier(.22,.8,.26,1)
+}
+.czmw-load-fill::after{
+  content:'';position:absolute;inset:0;
+  background:linear-gradient(90deg,transparent 0%,rgba(255,252,235,.65) 50%,transparent 100%);
+  transform:translateX(-100%);animation:czmw-load-shimmer 1.8s ease-in-out infinite
+}
+@keyframes czmw-load-shimmer{to{transform:translateX(140%)}}
+.czmw-load-meta{
+  width:100%;display:flex;justify-content:space-between;align-items:center;
+  font-size:11.5px;color:#b8aa8c;font-variant-numeric:tabular-nums;margin-top:-6px
+}
+.czmw-load-tipbox{
+  width:100%;margin-top:4px;padding:13px 16px;box-sizing:border-box;border-radius:9px;text-align:left;
+  background:rgba(255,244,214,.05);border:1px solid rgba(214,185,122,.2);border-left:3px solid #c9a25e
+}
+.czmw-load-tip-label{
+  display:block;font-size:11px;letter-spacing:.14em;color:#d9bc82;margin-bottom:4px;font-weight:600
+}
+.czmw-load-tip-text{
+  margin:0;font-size:13px;line-height:1.72;color:#e6dbc3;min-height:44px;transition:opacity .28s ease
+}
+.czmw-load-tip-text.is-fading{opacity:0}
+.czmw-loading3d button.czmw-load-fallback{
+  margin-top:4px;min-height:36px;padding:6px 16px;border-radius:8px;
+  border:1px solid rgba(201,181,133,.36);background:rgba(30,46,37,.58);color:#d7cab0;
+  font-size:12.5px;letter-spacing:.04em;cursor:pointer;transition:background-color .18s ease,border-color .18s ease,color .18s ease
+}
+.czmw-loading3d button.czmw-load-fallback:hover{
+  background:rgba(46,68,55,.88);border-color:rgba(228,198,136,.72);color:#fff5dc
+}
+@media(prefers-reduced-motion:reduce){.czmw-load-fill::after{animation:none}}
